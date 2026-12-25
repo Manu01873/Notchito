@@ -1,7 +1,7 @@
 import AppKit
 
 /// Notices files being dragged in other apps, so the notch can open before the pointer reaches
-/// the top edge of the screen, where macOS opens Mission Control. It works only during a drag.
+/// the top edge of the screen, where macOS opens Mission Control. Works only during a drag.
 @MainActor
 final class FileDragWatcher {
     var onMove: (NSPoint) -> Void = { _ in }
@@ -14,21 +14,28 @@ final class FileDragWatcher {
     private var hasFiles = false
 
     func start() {
+        // Also on press: a drag out of the shelf changes the number without any event here,
+        // and the next text selection would otherwise look like that drag.
+        add(.leftMouseDown) { $0.rest() }
         add(.leftMouseDragged) { $0.dragged() }
         add(.leftMouseUp) { $0.ended() }
     }
 
     private func add(_ mask: NSEvent.EventTypeMask, _ action: @escaping @MainActor (FileDragWatcher) -> Void) {
         let monitor = NSEvent.addGlobalMonitorForEvents(matching: mask) { [weak self] _ in
-            MainActor.assumeIsolated {
-                if let self { action(self) }
-            }
+            MainActor.assumeIsolated { if let self { action(self) } }
         }
         if let monitor { monitors.append(monitor) }
     }
 
+    private func rest() {
+        changeAtRest = pasteboard.changeCount
+        checkedChange = nil
+        hasFiles = false
+    }
+
     private func dragged() {
-        // The number changes when a real drag starts, not when text is selected or a window moves.
+        // The number changes when a real drag starts, not when text is selected or a window is moved.
         let change = pasteboard.changeCount
         guard change != changeAtRest else { return }
         if change != checkedChange {
@@ -39,10 +46,8 @@ final class FileDragWatcher {
     }
 
     private func ended() {
-        changeAtRest = pasteboard.changeCount
-        checkedChange = nil
-        guard hasFiles else { return }
-        hasFiles = false
-        onEnd()
+        let hadFiles = hasFiles
+        rest()
+        if hadFiles { onEnd() }
     }
 }

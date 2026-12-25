@@ -5,7 +5,7 @@ import NotchCore
 /// AppleScript is only used for the cover, the exact position and the buttons.
 @MainActor
 final class SpotifyPlayer: ObservableObject {
-    static let bundleID = "com.spotify.client"
+    nonisolated static let bundleID = "com.spotify.client"
 
     struct Track: Equatable {
         var id, title, artist: String

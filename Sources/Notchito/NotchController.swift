@@ -79,13 +79,12 @@ final class NotchController {
     private let model = NotchModel()
     private let panel = NotchPanel()
     private let content = NotchContentView(frame: .zero)
+    private let fileDrags = FileDragWatcher()
     private var cancellables = Set<AnyCancellable>()
     private var pendingHover: DispatchWorkItem?
     private var pendingShrink: DispatchWorkItem?
     private var pointerCheck: Timer?
-    private let dragWatcher = FileDragWatcher()
     private var screenFrame = NSRect.zero
-    private var notchCenter: CGFloat = 0
 
     private static let animation = Animation.spring(response: 0.34, dampingFraction: 0.86)
     private static let animationTime = 0.45
@@ -104,6 +103,9 @@ final class NotchController {
         content.onDragEnd = { [weak self] in self?.dragEnded() }
         content.onDrop = { [weak self] in self?.dropped($0) ?? false }
 
+        fileDrags.onMove = { [weak self] in self?.fileDragMoved(to: $0) }
+        fileDrags.onEnd = { [weak self] in self?.fileDragReleased() }
+
         model.close = { [weak self] in self?.setExpanded(false) }
         model.focus = { [weak self] in self?.panel.makeKey() }
         model.shelf.onDragEnd = { [weak self] in self?.scheduleCloseIfOutside() }
@@ -120,14 +122,11 @@ final class NotchController {
             .sink { [weak self] _ in self?.updateScreen() }
             .store(in: &cancellables)
 
-        dragWatcher.onMove = { [weak self] in self?.fileDragged(near: $0) }
-        dragWatcher.onEnd = { [weak self] in self?.fileDragFinished() }
-        dragWatcher.start()
-
         updateScreen()
         hosting.frame = content.bounds
         panel.orderFrontRegardless()
 
+        fileDrags.start()
         model.spotify.start()
         model.claude.start()
         model.clipboard.start()
@@ -151,8 +150,6 @@ final class NotchController {
                 height: screen.safeAreaInsets.top)
         }
         screenFrame = screen.frame
-        notchCenter = screen.auxiliaryTopLeftArea.map { screen.frame.minX + $0.width + metrics.notch.width / 2 }
-            ?? screen.frame.midX
         model.metrics = metrics
         pendingShrink?.cancel()
         pendingShrink = nil
@@ -161,9 +158,11 @@ final class NotchController {
 
     private func frame(for size: CGSize) -> NSRect {
         let width = size.width + 2 * Metrics.ear
+        // macOS keeps windows on whole points, but the real notch can start at half a point.
+        // Growing evenly on both sides lets the centred drawing land exactly on it.
         return NSRect(
-            x: notchCenter - width / 2, y: screenFrame.maxY - size.height,
-            width: width, height: size.height)
+            x: screenFrame.midX - width / 2, y: screenFrame.maxY - size.height,
+            width: width, height: size.height).integral
     }
 
     /// The window is never larger than what is drawn, except during an animation, so that
@@ -267,7 +266,12 @@ final class NotchController {
         pointerCheck = nil
         guard on else { return }
         let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.scheduleCloseIfOutside() }
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                // In case the release of a dragged file was never announced.
+                if self.model.isReceiving, NSEvent.pressedMouseButtons & 1 == 0 { self.fileDragReleased() }
+                self.scheduleCloseIfOutside()
+            }
         }
         timer.tolerance = 0.3
         RunLoop.main.add(timer, forMode: .common)
@@ -276,26 +280,24 @@ final class NotchController {
 
     // MARK: Dragged files
 
-    /// Where a file being dragged opens the panel: below the notch, clear of the screen's edge.
-    private var dragZone: NSRect {
-        NSRect(x: notchCenter - 210, y: screenFrame.maxY - 130, width: 420, height: 132)
-    }
-
-    private func fileDragged(near point: NSPoint) {
-        if model.isReceiving {
-            if !dragZone.contains(point), !pointerIsInside { dragEnded() }
-        } else if dragZone.contains(point) {
-            pendingHover?.cancel()
-            pendingHover = nil
+    /// A file is being dragged in another app. Opening while it is still below the notch keeps
+    /// the pointer away from the top edge of the screen, where macOS opens Mission Control.
+    private func fileDragMoved(to point: NSPoint) {
+        guard !model.shelf.isDragging else { return }
+        let zone = NSRect(x: screenFrame.midX - 210, y: screenFrame.maxY - 130, width: 420, height: 132)
+        if zone.contains(point) {
+            guard !model.isReceiving else { return }
             model.isReceiving = true
             setExpanded(true)
+        } else if model.isReceiving, !pointerIsInside {
+            dragEnded()
         }
     }
 
-    /// A drop on the notch has already been handled by now. This is for one that went elsewhere.
-    private func fileDragFinished() {
+    /// A drop on the notch clears `isReceiving` by itself. This covers a file released elsewhere.
+    private func fileDragReleased() {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
-            guard let self, self.model.isReceiving else { return }
+            guard let self, self.model.isReceiving, NSEvent.pressedMouseButtons & 1 == 0 else { return }
             self.dragEnded()
         }
     }
