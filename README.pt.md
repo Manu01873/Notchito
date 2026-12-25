@@ -6,7 +6,7 @@
 A tua música, lembretes, ficheiros e Claude Code no notch do MacBook.<br>
 Grátis, de código aberto e quase sem gastar bateria.
 
-[**Descarregar**](../../releases/latest) · [Instalar em 2 minutos](#instalar) · [English](README.md)
+[**Descarregar**](../../releases/latest/download/Notchito.zip) · [Instalar em 2 minutos](#instalar) · [English](README.md)
 
 <img src="docs/preview.png" width="760" alt="O notch fechado com a capa da música, e o painel aberto com música, lembretes e Claude">
 
@@ -30,7 +30,7 @@ Está em português num Mac em português, e em inglês nos outros.
 
 Precisas do macOS 14 ou mais recente. Foi feito para MacBooks com notch.
 
-1. [Descarrega o **Notchito.zip**](../../releases/latest) e faz duplo clique para o abrir.
+1. [Descarrega o **Notchito.zip**](../../releases/latest/download/Notchito.zip) e faz duplo clique para o abrir. Na página das versões, "Source code" é o código, não a app.
 2. Arrasta o **Notchito** para a pasta **Aplicações** e abre-o.
 3. O macOS vai dizer que não consegue verificar a app. Carrega em **OK** ou **Concluído**, e não em mover para o Lixo.
 4. Abre **Definições do Sistema > Privacidade e Segurança**, desce até ao fundo e carrega em **Abrir na mesma**. Confirma.

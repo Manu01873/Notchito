@@ -6,7 +6,7 @@
 Your music, reminders, files and Claude Code in the MacBook notch.<br>
 Free, open source, and nearly invisible to your battery.
 
-[**Download**](../../releases/latest) · [Install in 2 minutes](#install) · [Português](README.pt.md)
+[**Download**](../../releases/latest/download/Notchito.zip) · [Install in 2 minutes](#install) · [Português](README.pt.md)
 
 <img src="docs/preview.png" width="760" alt="The closed notch showing an album cover, and the open panel with music, reminders and Claude">
 
@@ -30,7 +30,7 @@ It speaks English, and Portuguese on a Mac set to Portuguese.
 
 You need macOS 14 or later. It's made for MacBooks with a notch.
 
-1. [Download **Notchito.zip**](../../releases/latest) and double-click it to unzip.
+1. [Download **Notchito.zip**](../../releases/latest/download/Notchito.zip) and double-click it to unzip. On the releases page, "Source code" is not the app.
 2. Drag **Notchito** to your **Applications** folder and open it.
 3. macOS will say it can't verify the app. Click **Done**, not "Move to Bin".
 4. Open **System Settings > Privacy & Security**, scroll down and click **Open Anyway**. Confirm.
