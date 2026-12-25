@@ -1,0 +1,46 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift --version
+      - run: UNIVERSAL=1 ./build.sh
+      - name: Check the app
+        run: |
+          lipo -archs dist/Notchito.app/Contents/MacOS/Notchito
+          codesign --verify --strict dist/Notchito.app
+          plutil -lint dist/Notchito.app/Contents/Info.plist
+      - run: ditto -c -k --keepParent dist/Notchito.app Notchito.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Notchito
+          path: Notchito.zip
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Notchito
+      - run: |
+          sha256sum Notchito.zip | tee Notchito.zip.sha256
+          gh release create "$GITHUB_REF_NAME" Notchito.zip Notchito.zip.sha256 \
+            --repo "$GITHUB_REPOSITORY" --title "Notchito ${GITHUB_REF_NAME#v}" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
